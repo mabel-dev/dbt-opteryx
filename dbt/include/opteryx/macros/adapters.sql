@@ -43,9 +43,10 @@
     SELECT
       column_name,
       data_type,
-      NULL AS character_maximum_length,
-      NULL AS numeric_precision,
-      NULL AS numeric_scale
+      {#- Typed: a bare NULL is a NULL-typed column, which OData cannot read back. #}
+      CAST(NULL AS INTEGER) AS character_maximum_length,
+      CAST(NULL AS INTEGER) AS numeric_precision,
+      CAST(NULL AS INTEGER) AS numeric_scale
     FROM {{ relation.database }}.information_schema.columns
     WHERE table_schema = '{{ relation.schema }}'
       AND table_name = '{{ relation.identifier }}'

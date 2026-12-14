@@ -17,7 +17,7 @@
       INSERT INTO {{ this.render() }} ({{ cols_sql }}) VALUES
       {% for row in chunk -%}
         ({%- for value in row -%}
-          {%- if value is none -%}NULL{%- else -%}CAST('{{ (value | string) | replace("'", "''") }}' AS {{ types[loop.index0] }}){%- endif -%}
+          {%- if value is none -%}CAST(NULL AS {{ types[loop.index0] }}){%- else -%}CAST('{{ (value | string) | replace("'", "''") }}' AS {{ types[loop.index0] }}){%- endif -%}
           {%- if not loop.last %}, {% endif -%}
         {%- endfor -%})
         {%- if not loop.last %},{% endif %}

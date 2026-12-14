@@ -86,6 +86,21 @@ def test_empty_relations_do_not_filter_on_a_bare_literal():
     assert "where false" not in override.lower().split("-#}", 1)[1]
 
 
+def test_macros_never_select_an_untyped_null():
+    # A bare NULL is a NULL-typed column, and OData (which opteryx-sqlalchemy reads
+    # every result from, since 0.0.17) refuses to read one back: get_columns_in_relation
+    # failed that way, breaking every unit test (docs notebook, 2026-12-14).
+    import re
+
+    bare = re.compile(r"(?<!CAST\()\bNULL\b", re.IGNORECASE)
+    comparison = re.compile(r"\bIS\s+(NOT\s+)?NULL\b", re.IGNORECASE)
+    comment = re.compile(r"\{#.*?#\}", re.DOTALL)
+    for path in sorted((Path(Plugin.include_path) / "macros").rglob("*.sql")):
+        sql = comparison.sub("", comment.sub("", path.read_text()))
+        found = [line.strip() for line in sql.splitlines() if bare.search(line)]
+        assert not found, f"{path.name} selects an untyped NULL; write CAST(NULL AS <type>): {found}"
+
+
 def test_integration_project_parses(tmp_path, monkeypatch):
     from dbt.cli.main import dbtRunner
 
