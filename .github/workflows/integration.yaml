@@ -2,6 +2,12 @@ name: integration (opteryx.app)
 
 on: push
 
+# One run at a time: every run builds the same tables in opteryx_ci.dbt, and a release
+# pushes main and its tag together. GitHub keeps one run waiting; a newer one replaces it.
+concurrency:
+  group: integration-opteryx_ci-dbt
+  cancel-in-progress: false
+
 jobs:
   dbt:
     runs-on: ubuntu-latest
