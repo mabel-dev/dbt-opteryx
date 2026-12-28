@@ -120,3 +120,77 @@ def test_integration_project_parses(tmp_path, monkeypatch):
         ]
     )
     assert result.success, result.exception
+
+
+def test_integration_teardown_drops_only_what_the_project_builds(tmp_path, monkeypatch):
+    # The target schema can be a person's own personal.<user>, so their tables must survive.
+    from dbt.cli.main import dbtRunner
+    from sqlalchemy_dialect import dbapi
+
+    ours = {
+        "customers": "TABLE",
+        "stg_customers": "VIEW",
+        "customers_merge__dbt_tmp": "TABLE",
+        "customers_by_country_counts__dbt_tmp": "TABLE",  # built by a unit test
+        "nations_per_region__dbt_backup": "TABLE",
+        "hook_log": "TABLE",
+    }
+    theirs = {"planets": "TABLE", "customers_2025": "TABLE", "my_view": "VIEW"}
+    statements = []
+
+    class Cursor:
+        rowcount = -1
+        statement_handle = "stub"
+        description = None
+        rows = ()
+
+        def execute(self, sql, *args):
+            statements.append(" ".join(sql.split()))
+            self.description, self.rows = None, []
+            if "information_schema.tables" in sql:
+                names = ("database", "name", "schema", "type")
+                self.description = [(n, "VARCHAR", None, None, None, None, None) for n in names]
+                self.rows = [
+                    ("ws", name, "coll", "view" if kind == "VIEW" else "table")
+                    for name, kind in {**ours, **theirs}.items()
+                ]
+
+        def fetchall(self):
+            return self.rows
+
+        def close(self):
+            pass
+
+    class Handle:
+        def cursor(self):
+            return Cursor()
+
+        def close(self):
+            pass
+
+        commit = rollback = close
+
+    monkeypatch.setattr(dbapi, "connect", lambda **kwargs: Handle())
+    for name, value in {
+        "CLIENT_ID": "unit",
+        "CLIENT_SECRET": "unit",
+        "OPTERYX_WORKSPACE": "ws",
+        "OPTERYX_COLLECTION": "coll",
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+    }.items():
+        monkeypatch.setenv(name, value)
+    result = dbtRunner().invoke(
+        [
+            "run-operation", "drop_project_relations",
+            "--project-dir", str(PROJECT),
+            "--profiles-dir", str(PROJECT),
+            "--target-path", str(tmp_path / "target"),
+            "--log-path", str(tmp_path / "logs"),
+        ]
+    )
+    assert result.success, result.exception
+
+    dropped = [s.split(" /*")[0].replace('"', "") for s in statements if s.startswith("DROP")]
+    assert sorted(dropped) == sorted(
+        f"DROP {kind.lower()} IF EXISTS ws.coll.{name}" for name, kind in ours.items()
+    )

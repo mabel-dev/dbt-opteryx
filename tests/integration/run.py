@@ -6,6 +6,8 @@ OPTERYX_WORKSPACE / OPTERYX_COLLECTION say otherwise.
 Every step runs. Each node (or, for steps without nodes, the step itself) must pass
 unless it is listed in EXPECTED_FAILURES, in which case it must fail. An expected
 failure that passes is reported too, so the list is pruned as gaps close.
+
+The last step drops everything the project built, so nothing is left in the catalog.
 """
 
 import os
@@ -31,6 +33,8 @@ STEPS = [
     ("run-operation", ["run-operation", "row_count", "--args", "{relation_name: customers}"], False),
     ("run-empty", ["run", "--empty"], True),
     ("docs", ["docs", "generate"], False),
+    # Last, and reached whatever failed above. A run killed before it is cleared by the next.
+    ("teardown", ["run-operation", "drop_project_relations"], False),
 ]
 
 # "<step>:<node name>" or "<step>" -> why it fails (issue numbers are the README's).

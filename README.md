@@ -75,7 +75,8 @@ CLIENT_ID=… CLIENT_SECRET=… python tests/integration/run.py
 Every step runs, and every node must pass except those listed in
 `EXPECTED_FAILURES` in `run.py`, which must fail. The run fails on an unexpected
 failure and also on an expected failure that passes, so the list is pruned as
-Opteryx gaps close.
+Opteryx gaps close. The last step drops the relations the project built, and only
+those.
 
 It writes into `personal.$CLIENT_ID` (override with `OPTERYX_WORKSPACE` /
 `OPTERYX_COLLECTION`). CI runs it on push (`.github/workflows/integration.yaml`),
